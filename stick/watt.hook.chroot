@@ -1,0 +1,34 @@
+#!/bin/sh
+# Runs inside the image while it is built: the user, the CHasm install,
+# and the desktop on tty1 at boot.
+set -e
+
+# live-config would add a user of its own and log it in on every console.
+apt-get purge -y live-config live-config-systemd 2>/dev/null || true
+
+# "you", with no password and sudo without one: this is a stick to try.
+useradd -m -s /bin/bash -G sudo,video,input,audio,netdev you
+passwd -d you
+
+# CHasm the way the README installs it, from the release tarball.
+cd /usr/local/src/chasm
+./chasm-install --tarball /usr/local/src/chasm-amd64.tar.gz --home /home/you --no-greeter
+cd /
+rm -rf /usr/local/src/chasm /usr/local/src/chasm-amd64.tar.gz
+
+# The stick's tile config: launch on F12 in place of rofi, roam in place of
+# nm-applet, and a terminal with the welcome text at the start.
+sed -i -e '/^exec nm-applet/d' \
+       -e 's|^bind F12 .*|bind F12                exec /usr/local/bin/launch|' \
+       /home/you/.tilerc
+echo 'exec glass -e /usr/local/bin/watt-welcome' >> /home/you/.tilerc
+
+# funkey's doom looks for Freedoom here.
+mkdir -p /home/you/.funkey
+ln -s /usr/share/games/doom/freedoom1.wad /home/you/.funkey/freedoom1.wad
+chown -R you:you /home/you
+
+# The user's bus and /run/user exist from boot, as for a logged-in user.
+mkdir -p /var/lib/systemd/linger
+touch /var/lib/systemd/linger/you
+systemctl enable watt.service NetworkManager.service

@@ -1,0 +1,104 @@
+#!/bin/bash
+# stick/build: Watt on a USB stick. A live image that boots straight into
+# the CHasm desktop, with the Fe2O3 apps and the funkey games on it.
+# Nothing is installed on the machine it boots: all you do lives in memory
+# and is gone at power-off.
+#
+#   stick/build              build watt-amd64.iso in ~/.cache/watt-stick
+#
+# Write it to a stick (every file on the stick is lost):
+#   sudo dd if=watt-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+# or try it in a window:
+#   qemu-system-x86_64 -enable-kvm -cpu host -m 4G -vga virtio -cdrom watt-amd64.iso
+#
+# Needs Docker and a network. The image is Debian 13 made by live-build in
+# a debian:13 container. The programs are the latest release binaries,
+# the same ones chasm-install and the Fe2O3 README fetch.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+OUT=${OUT:-$HOME/.cache/watt-stick}
+GH=https://github.com/isene
+
+# ── inside the container ────────────────────────────────────────────────
+if [ "${1:-}" = --inside ]; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq live-build >/dev/null
+    # The work happens in the container and is gone with it; only the
+    # package cache stays in /out for the next build.
+    mkdir -p /build /out/cache
+    cd /build
+    ln -s /out/cache cache
+    lb config --distribution trixie \
+        --archive-areas "main contrib non-free non-free-firmware" \
+        --binary-images iso-hybrid --debian-installer none \
+        --apt-recommends false --memtest none --firmware-chroot false \
+        --bootappend-live "boot=live quiet loglevel=3" \
+        --iso-volume Watt --iso-application Watt --iso-publisher isene.org/chasm \
+        --chroot-squashfs-compression-type zstd >/dev/null
+    # Both boot menus would wait for a key forever; boot the first entry after 5 s.
+    cp -r /usr/share/live/build/bootloaders config/
+    sed -i 's/^timeout 0$/timeout 50/' config/bootloaders/isolinux/isolinux.cfg
+    sed -i '1i set timeout=5' config/bootloaders/grub-pc/config.cfg
+    cp /chasm/stick/packages config/package-lists/watt.list.chroot
+    cp /chasm/stick/watt.hook.chroot config/hooks/normal/9000-watt.hook.chroot
+    I=config/includes.chroot
+    mkdir -p $I/usr/local/bin $I/usr/local/share/watt $I/usr/local/src $I/etc/systemd/system \
+             $I/etc/polkit-1/rules.d $I/etc/sudoers.d
+    cp /out/bin/* $I/usr/local/bin/
+    cp /out/chasm-amd64.tar.gz $I/usr/local/src/
+    (cd /chasm && tar -cf - chasm-install chasm.desktop config wallpapers) | tar -xf - -C $I/usr/local/src --one-top-level=chasm
+    cp /chasm/stick/welcome $I/usr/local/share/watt/welcome
+    cp /chasm/stick/watt-welcome $I/usr/local/bin/
+    cp /chasm/stick/watt.service $I/etc/systemd/system/
+    cp /chasm/stick/watt.rules $I/etc/polkit-1/rules.d/50-watt.rules
+    echo watt > $I/etc/hostname
+    printf '127.0.0.1\tlocalhost\n127.0.1.1\twatt\n' > $I/etc/hosts
+    echo 'you ALL=(ALL) NOPASSWD:ALL' > $I/etc/sudoers.d/you
+    chmod 440 $I/etc/sudoers.d/you
+    lb build
+    mv -f ./*.hybrid.iso /out/watt-amd64.iso
+    chown -R "$(stat -c %u:%g /out)" /out
+    exit 0
+fi
+
+# ── on the host: fetch the binaries, then build in Docker ───────────────
+mkdir -p "$OUT/bin"
+get(){ curl -fsSL -z "$2" -o "$2" "$1" && chmod 755 "$2"; }   # -z: only when newer
+
+echo "== CHasm"
+curl -fsSL -o "$OUT/chasm-amd64.tar.gz" "$GH/chasm/releases/latest/download/chasm-amd64.tar.gz"
+curl -fsSL -o "$OUT/chasm-amd64.tar.gz.sha256" "$GH/chasm/releases/latest/download/chasm-amd64.tar.gz.sha256"
+read -r want _ < "$OUT/chasm-amd64.tar.gz.sha256"
+read -r have _ < <(sha256sum "$OUT/chasm-amd64.tar.gz")
+[ "$want" = "$have" ] || { echo "stick/build: CHasm checksum mismatch" >&2; exit 1; }
+
+# The app list is the README's own download loop. gaze, hush and tune
+# need system libraries the stick leaves out (WebKitGTK, Opus, PulseAudio).
+echo "== Fe2O3"
+apps=$(curl -fsSL https://raw.githubusercontent.com/isene/fe2o3/master/README.md \
+       | grep -m1 -o 'for app in [^;]*' | cut -d' ' -f4-)
+get "$GH/fe2o3/releases/latest/download/fe2o3-linux-x86_64" "$OUT/bin/fe2o3"
+for a in $apps; do
+    case $a in gaze|hush|tune) continue ;; esac
+    get "$GH/$a/releases/latest/download/$a-linux-x86_64" "$OUT/bin/$a" || echo "   no release binary for $a"
+done
+
+echo "== funkey games"
+for u in $(curl -fsSL https://api.github.com/repos/isene/funkey/releases/latest \
+           | grep -o 'https://github.com/isene/funkey/releases/download/[^"]*-linux-x86_64'); do
+    n=${u##*/}
+    get "$u" "$OUT/bin/${n%-linux-x86_64}"
+done
+echo "   $(ls "$OUT/bin" | wc -l) programs, $(du -sh "$OUT/bin" | cut -f1)"
+# Debian 13 has glibc 2.41; a program built against a newer one would not start.
+if new=$(grep -laE 'GLIBC_2\.(4[2-9]|[5-9][0-9])' "$OUT"/bin/*); then
+    echo "stick/build: these need a newer glibc than Debian 13 has:" $new >&2; exit 1
+fi
+
+echo "== image (live-build in Docker)"
+# Four cores at most: the squashfs step would take every core for minutes.
+docker run --rm --privileged --cpus 4 -v "$HERE/..:/chasm:ro" -v "$OUT:/out" \
+    debian:13 bash /chasm/stick/build --inside
+ls -lh "$OUT/watt-amd64.iso"

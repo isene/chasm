@@ -31,6 +31,7 @@
       </div>
       <div class="cta">
         <a href="#install" class="primary">Try it</a>
+        <a href="#stick" class="secondary">USB stick</a>
         <a href="#tools" class="secondary">Browse the tools</a>
         <a href="https://github.com/isene/chasm" class="secondary">GitHub</a>
       </div>
@@ -49,6 +50,35 @@
         behind every prompt. <strong>show</strong> renders the
         syntax-highlighted source.
       </p>
+    </div>
+  </section>
+
+  <section id="stick" class="install">
+    <div class="container">
+      <h2>Boot it from a USB stick</h2>
+      <p class="section-intro">
+        The whole desktop on a stick: CHasm, the Fe₂O₃ apps and the funkey
+        games. It boots straight into <strong>frame</strong> and
+        <strong>tile</strong> and installs nothing on the machine. All you
+        do lives in memory and is gone when you turn it off.
+      </p>
+      <div class="cta" style="justify-content:flex-start;">
+        <a href="https://github.com/isene/chasm/releases/download/stick-v0.1/watt-amd64.iso" class="primary">Download watt-amd64.iso (800 MB)</a>
+      </div>
+      <p class="section-intro" style="margin-top:1.5rem;">
+        Write it to a stick on Linux (replace sdX with your stick, which
+        <code>lsblk</code> shows; all on it is lost). On Windows or a Mac,
+        use Rufus or balenaEtcher.
+      </p>
+      <pre><span class="cmd">sudo dd if=watt-amd64.iso of=/dev/sdX bs=4M conv=fsync</span></pre>
+      <p class="section-intro" style="margin-top:1.5rem;">
+        Then start the computer from the stick; most show a boot menu on
+        F12, F9 or Esc at power-on. It boots with Secure Boot on. Inside,
+        <code>F12</code> opens <strong>launch</strong> with every program,
+        <code>roam</code> joins Wi-Fi and <code>Mod4+?</code> shows every key.
+        Or try it in a window first:
+      </p>
+      <pre><span class="cmd">qemu-system-x86_64 -enable-kvm -cpu host -m 4G -vga virtio -cdrom watt-amd64.iso</span></pre>
     </div>
   </section>
 

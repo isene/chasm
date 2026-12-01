@@ -1,0 +1,7 @@
+// The desktop runs without a login session, so polkit would refuse roam's
+// requests to NetworkManager. On the stick the user "you" may join any network.
+polkit.addRule(function (action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 && subject.user === "you") {
+        return polkit.Result.YES;
+    }
+});

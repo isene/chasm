@@ -1,0 +1,4 @@
+#!/bin/sh
+# The first terminal on the Watt stick: the welcome text, then the shell.
+cat /usr/local/share/watt/welcome
+exec /usr/local/bin/bare

@@ -1,0 +1,19 @@
+
+  Watt: the CHasm desktop and the Fe2O3 apps, from a USB stick.
+  The X server, window manager, terminal and shell are x86_64 assembly.
+  The apps are Rust. Nothing is saved: it all goes at power-off.
+
+    F12             launch: every program here, type to find one
+    Mod4+?          every key, on one screen
+    Mod4+Return     a new terminal
+    Mod4+1 .. 0     workspaces
+    Mod4+q          close the window
+    Mod4+w          next wallpaper
+
+  Mod4 is the Super (Windows) key.
+
+  Wi-Fi: type  roam  and pick a network.
+  Try  pointer  (files),  scribe  (writing),  stars,  universe,  funkeys  (games).
+
+  More: https://isene.org/watt/
+

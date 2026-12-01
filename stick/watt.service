@@ -1,0 +1,20 @@
+# The Watt stick's desktop: chasm-session on tty1 as soon as it boots,
+# for the user "you". Ctrl+Alt+Backspace quits to a login prompt there
+# (user you, no password), and so does a desktop that fails to start;
+# "sudo systemctl start watt" brings it back.
+[Unit]
+Description=The CHasm desktop on frame
+Conflicts=getty@tty1.service
+After=systemd-user-sessions.service getty@tty1.service user@1000.service
+Wants=user@1000.service
+[Service]
+Environment=CHASM_USER=you GREETER=1
+ExecStart=/usr/local/bin/chasm-session
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+OOMPolicy=continue
+ExecStopPost=/bin/systemctl --no-block start getty@tty1.service
+[Install]
+WantedBy=multi-user.target

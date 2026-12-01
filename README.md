@@ -105,6 +105,21 @@ and Arch machines by `test/install-check.sh`.
 downloading (needs nasm, ld, gcc). `./chasm-install --help` lists the
 rest.
 
+### From a USB stick, with nothing installed
+
+[watt-amd64.iso](https://github.com/isene/chasm/releases/download/stick-v0.1/watt-amd64.iso)
+boots straight into the desktop on frame, with the
+[Fe₂O₃](https://isene.org/fe2o3/) apps and the funkey games beside it.
+It installs nothing: all you do lives in memory until power-off.
+
+```bash
+sudo dd if=watt-amd64.iso of=/dev/sdX bs=4M conv=fsync   # sdX: your stick (lsblk)
+```
+
+On Windows or a Mac, write it with Rufus or balenaEtcher. It boots with
+Secure Boot on. Inside, `F12` opens launch with every program and `roam`
+joins Wi-Fi. [`stick/build`](stick) makes the image.
+
 ### In a browser, with nothing installed
 
 ```bash

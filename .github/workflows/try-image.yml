@@ -20,6 +20,8 @@ permissions:
 
 jobs:
   image:
+    # A stick release (stick-v*) carries only the USB image, not CHasm itself.
+    if: ${{ !startsWith(github.event.release.tag_name, 'stick-') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
